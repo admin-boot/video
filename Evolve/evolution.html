@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>存档解析器</title>
+    <script src="lz-string.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0069d9;
+        }
+        .result {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success {
+            border-left: 4px solid #28a745;
+        }
+        .error {
+            border-left: 4px solid #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>存档解析器</h1>
+        
+        <h2>1. 输入存档内容</h2>
+        <textarea id="input" placeholder="粘贴存档内容"></textarea>
+        
+        <h2>2. 解析方法</h2>
+        <button onclick="parseLZStringBase64()">LZString.decompressFromBase64</button>
+        <button onclick="parseLZStringUTF16()">LZString.decompressFromUTF16</button>
+        <button onclick="parseBase64()">直接Base64解码</button>
+        
+        <h2>3. 解析结果</h2>
+        <div id="result" class="result"></div>
+        
+        <h2>4. 修改内容</h2>
+        <textarea id="edit" placeholder="编辑解析后的JSON内容"></textarea>
+        <button onclick="loadResultToEdit()">加载解析结果到编辑器</button>
+        
+        <h2>5. 编译为可导入格式</h2>
+        <button onclick="compileLZStringBase64()">编译为 LZString.compressToBase64</button>
+        <button onclick="compileLZStringUTF16()">编译为 LZString.compressToUTF16</button>
+        <button onclick="compileBase64()">编译为 直接Base64</button>
+        
+        <h2>6. 编译结果</h2>
+        <div id="compileResult" class="result"></div>
+        
+        <h2>7. 保存结果</h2>
+        <button onclick="saveResult()">保存解析结果</button>
+        <button onclick="copyResult()">复制解析结果</button>
+        <button onclick="saveCompileResult()">保存编译结果</button>
+        <button onclick="copyCompileResult()">复制编译结果</button>
+    </div>
+    
+    <script>
+        // 存储解析结果的变量
+        let parsedJson = null;
+        
+        // 自动加载存档内容
+        window.onload = function() {
+            // 这里可以手动粘贴存档内容
+            document.getElementById('input').placeholder = '请粘贴 evolve-2026-01-24-11-23.txt 文件的内容';
+        };
+        
+        function showResult(message, isError = false) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = 'result ' + (isError ? 'error' : 'success');
+            resultDiv.textContent = message;
+        }
+        
+        function storeParsedJson(json) {
+            parsedJson = json;
+        }
+        
+        function parseLZStringBase64() {
+            const input = document.getElementById('input').value;
+            try {
+                const decompressed = LZString.decompressFromBase64(input);
+                if (decompressed) {
+                            try {
+                        const json = JSON.parse(decompressed);
+                        const formatted = JSON.stringify(json, null, 2);
+                        storeParsedJson(json);
+                        showResult('LZString.decompressFromBase64解析成功！\n\n' + formatted);
+                    } catch (e) {
+                        showResult('LZString.decompressFromBase64解码成功，但JSON解析失败: ' + e.message + '\n\n解码内容: ' + decompressed, true);
+                    }
+                } else {
+                    showResult('LZString.decompressFromBase64返回null', true);
+                }
+            } catch (error) {
+                showResult('LZString.decompressFromBase64解析失败: ' + error.message, true);
+            }
+        }
+        
+        function parseLZStringUTF16() {
+            const input = document.getElementById('input').value;
+            try {
+                const decompressed = LZString.decompressFromUTF16(input);
+                if (decompressed) {
+                    try {
+                        const json = JSON.parse(decompressed);
+                        const formatted = JSON.stringify(json, null, 2);
+                        storeParsedJson(json);
+                        showResult('LZString.decompressFromUTF16解析成功！\n\n' + formatted);
+                    } catch (e) {
+                        showResult('LZString.decompressFromUTF16解码成功，但JSON解析失败: ' + e.message + '\n\n解码内容: ' + decompressed, true);
+                    }
+                } else {
+                    showResult('LZString.decompressFromUTF16返回null', true);
+                }
+            } catch (error) {
+                showResult('LZString.decompressFromUTF16解析失败: ' + error.message, true);
+            }
+        }
+        
+        function parseBase64() {
+            const input = document.getElementById('input').value;
+            try {
+                const decoded = atob(input);
+                try {
+                    const json = JSON.parse(decoded);
+                    const formatted = JSON.stringify(json, null, 2);
+                    showResult('直接Base64解码解析成功！\n\n' + formatted);
+                } catch (e) {
+                    showResult('Base64解码成功，但JSON解析失败: ' + e.message + '\n\n解码内容: ' + decoded, true);
+                }
+            } catch (error) {
+                showResult('Base64解码失败: ' + error.message, true);
+            }
+        }
+        
+        function saveResult() {
+            const result = document.getElementById('result').textContent;
+            if (result) {
+                const blob = new Blob([result], {type: 'text/plain'});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '解析结果.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        }
+        
+        function copyResult() {
+            const result = document.getElementById('result').textContent;
+            if (result) {
+                navigator.clipboard.writeText(result).then(function() {
+                    alert('结果已复制到剪贴板');
+                }, function(err) {
+                    alert('复制失败: ' + err);
+                });
+            }
+        }
+        
+        function loadResultToEdit() {
+            if (parsedJson) {
+                const formattedJson = JSON.stringify(parsedJson, null, 2);
+                document.getElementById('edit').value = formattedJson;
+                alert('解析结果已加载到编辑器');
+            } else {
+                alert('没有解析结果，请先解析存档文件');
+            }
+        }
+        
+        function compileLZStringBase64() {
+            const edit = document.getElementById('edit').value;
+            if (edit) {
+                try {
+                    const json = JSON.parse(edit);
+                    const jsonStr = JSON.stringify(json);
+                    const compressed = LZString.compressToBase64(jsonStr);
+                    document.getElementById('compileResult').className = 'result success';
+                    document.getElementById('compileResult').textContent = '编译成功！\n\n' + compressed;
+                } catch (error) {
+                    document.getElementById('compileResult').className = 'result error';
+                    document.getElementById('compileResult').textContent = '编译失败: ' + error.message;
+                }
+            } else {
+                alert('请先编辑内容');
+            }
+        }
+        
+        function compileLZStringUTF16() {
+            const edit = document.getElementById('edit').value;
+            if (edit) {
+                try {
+                    const json = JSON.parse(edit);
+                    const jsonStr = JSON.stringify(json);
+                    const compressed = LZString.compressToUTF16(jsonStr);
+                    document.getElementById('compileResult').className = 'result success';
+                    document.getElementById('compileResult').textContent = '编译成功！\n\n' + compressed;
+                } catch (error) {
+                    document.getElementById('compileResult').className = 'result error';
+                    document.getElementById('compileResult').textContent = '编译失败: ' + error.message;
+                }
+            } else {
+                alert('请先编辑内容');
+            }
+        }
+        
+        function compileBase64() {
+            const edit = document.getElementById('edit').value;
+            if (edit) {
+                try {
+                    const json = JSON.parse(edit);
+                    const jsonStr = JSON.stringify(json);
+                    const compressed = btoa(jsonStr);
+                    document.getElementById('compileResult').className = 'result success';
+                    document.getElementById('compileResult').textContent = '编译成功！\n\n' + compressed;
+                } catch (error) {
+                    document.getElementById('compileResult').className = 'result error';
+                    document.getElementById('compileResult').textContent = '编译失败: ' + error.message;
+                }
+            } else {
+                alert('请先编辑内容');
+            }
+        }
+        
+        function saveCompileResult() {
+            const result = document.getElementById('compileResult').textContent;
+            if (result) {
+                // 提取编译结果部分
+                const compileMatch = result.match(/编译成功！\n\n([\s\S]*)/);
+                const content = compileMatch ? compileMatch[1] : result;
+                
+                const blob = new Blob([content], {type: 'text/plain'});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '编译后的存档.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        }
+        
+        function copyCompileResult() {
+            const result = document.getElementById('compileResult').textContent;
+            if (result) {
+                // 提取编译结果部分
+                const compileMatch = result.match(/编译成功！\n\n([\s\S]*)/);
+                const content = compileMatch ? compileMatch[1] : result;
+                
+                navigator.clipboard.writeText(content).then(function() {
+                    alert('编译结果已复制到剪贴板');
+                }, function(err) {
+                    alert('复制失败: ' + err);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
